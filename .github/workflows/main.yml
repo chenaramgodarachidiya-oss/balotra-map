@@ -1,0 +1,51 @@
+name: Build Balotra Map APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build_apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Prepare Android project
+        run: |
+          mkdir -p apk_build/www
+          cp index.html apk_build/www/index.html
+          cd apk_build
+          npm init -y
+          npm install @capacitor/core@6.2.0 @capacitor/cli@6.2.0 @capacitor/android@6.2.0
+          node -e 'require("fs").writeFileSync("capacitor.config.json", JSON.stringify({appId:"com.balotra.villagemap", appName:"Balotra Village Map", webDir:"www", server:{androidScheme:"https"}}, null, 2))'
+          npx cap add android
+          npx cap sync android
+
+      - name: Build Android APK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          cd apk_build/android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Balotra-Map-APK
+          path: apk_build/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+          
